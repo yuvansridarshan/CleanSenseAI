@@ -1,2 +1,334 @@
-<!-- CleanSense AI Version 1.0 -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CleanSense AI</title>
 
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #0f172a;
+    color: white;
+}
+
+.container {
+    max-width: 1100px;
+    margin: auto;
+    padding: 25px;
+}
+
+h1 {
+    color: #38bdf8;
+    margin-bottom: 5px;
+}
+
+.subtitle {
+    color: #94a3b8;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+    margin: 25px 0;
+}
+
+.card {
+    background: #1e293b;
+    padding: 25px;
+    border-radius: 15px;
+    text-align: center;
+}
+
+.card h3 {
+    color: #94a3b8;
+    font-size: 16px;
+}
+
+.value {
+    font-size: 35px;
+    font-weight: bold;
+}
+
+#status {
+    background: #475569;
+    padding: 25px;
+    border-radius: 15px;
+    font-size: 30px;
+    font-weight: bold;
+    text-align: center;
+}
+
+#mode, #connection, #updated {
+    text-align: center;
+    color: #94a3b8;
+}
+
+button {
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 14px;
+    width: 100%;
+    cursor: pointer;
+    font-size: 15px;
+    margin-top: 10px;
+}
+
+.history {
+    overflow-x: auto;
+    margin-top: 20px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #1e293b;
+}
+
+th, td {
+    padding: 12px;
+    border-bottom: 1px solid #334155;
+    text-align: center;
+    white-space: nowrap;
+}
+
+th {
+    background: #334155;
+}
+
+footer {
+    text-align: center;
+    color: #64748b;
+    margin-top: 30px;
+}
+
+@media(max-width: 500px) {
+    .container {
+        padding: 15px;
+    }
+
+    .card {
+        padding: 15px;
+    }
+
+    .value {
+        font-size: 25px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>CleanSense AI</h1>
+
+    <p class="subtitle">
+        Smart Environmental Monitoring System
+    </p>
+
+    <div class="grid">
+
+        <div class="card">
+            <h3>Temperature</h3>
+            <div class="value" id="temp">--</div>
+        </div>
+
+        <div class="card">
+            <h3>Humidity</h3>
+            <div class="value" id="humidity">--</div>
+        </div>
+
+        <div class="card">
+            <h3>Moisture</h3>
+            <div class="value" id="moisture">--</div>
+        </div>
+
+        <div class="card">
+            <h3>Gas Sensor</h3>
+            <div class="value" id="gas">--</div>
+        </div>
+
+    </div>
+
+    <div id="status">CONNECTING...</div>
+
+    <p id="mode">Mode: --</p>
+    <p id="connection">Connecting to ESP32...</p>
+    <p id="updated"></p>
+
+    <button onclick="loadHistory()">
+        VIEW DATABASE HISTORY
+    </button>
+
+    <div class="history">
+        <table id="historyTable"></table>
+    </div>
+
+    <footer>
+        CleanSense AI | ESP32 | Java | SQLite
+    </footer>
+
+</div>
+
+<script>
+
+const API =
+"https://start-formula-recruitment-algorithm.trycloudflare.com";
+
+const get = id => document.getElementById(id);
+
+async function fetchData() {
+
+    try {
+
+        const response = await fetch(
+            API + "/data",
+            {cache: "no-store"}
+        );
+
+        if (!response.ok) {
+            throw new Error("API unavailable");
+        }
+
+        const data = await response.text();
+
+        const values = data.trim().split(",");
+
+        if (values.length !== 6) {
+            throw new Error("Invalid data");
+        }
+
+        get("temp").textContent =
+            values[0] + " °C";
+
+        get("humidity").textContent =
+            values[1] + " %";
+
+        get("moisture").textContent =
+            values[2];
+
+        get("gas").textContent =
+            values[3];
+
+        const status = values[4].trim();
+
+        get("status").textContent = status;
+
+        if (status === "CLEAN") {
+
+            get("status").style.background =
+                "#15803d";
+
+        } else if (status === "NOT CLEAN") {
+
+            get("status").style.background =
+                "#b91c1c";
+
+        } else {
+
+            get("status").style.background =
+                "#b45309";
+        }
+
+        get("mode").textContent =
+            "Mode: " + values[5];
+
+        get("connection").textContent =
+            "ESP32 Connected";
+
+        get("connection").style.color =
+            "#4ade80";
+
+        get("updated").textContent =
+            "Last updated: " +
+            new Date().toLocaleTimeString();
+
+    } catch (error) {
+
+        get("connection").textContent =
+            "ESP32 / Backend Offline";
+
+        get("connection").style.color =
+            "#ef4444";
+
+        get("status").textContent =
+            "UNAVAILABLE";
+
+        get("status").style.background =
+            "#475569";
+
+        ["temp", "humidity", "moisture", "gas"]
+            .forEach(id => get(id).textContent = "--");
+
+        get("mode").textContent = "Mode: --";
+    }
+}
+
+async function loadHistory() {
+
+    try {
+
+        const response = await fetch(
+            API + "/history",
+            {cache: "no-store"}
+        );
+
+        if (!response.ok) {
+            throw new Error("Database unavailable");
+        }
+
+        const data = await response.text();
+
+        const rows = data.trim().split(/\r?\n/);
+
+        const table = get("historyTable");
+
+        table.replaceChildren();
+
+        rows.forEach((row, index) => {
+
+            const tr = document.createElement("tr");
+
+            row.split(",").forEach(value => {
+
+                const cell = document.createElement(
+                    index === 0 ? "th" : "td"
+                );
+
+                cell.textContent = value;
+
+                tr.appendChild(cell);
+            });
+
+            table.appendChild(tr);
+        });
+
+    } catch (error) {
+
+        alert("Unable to load database history");
+    }
+}
+
+async function updateLoop() {
+
+    await fetchData();
+
+    setTimeout(updateLoop, 2000);
+}
+
+updateLoop();
+
+</script>
+
+</body>
+</html>
